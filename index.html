@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zoopedia | Animal Encyclopedia</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Load Lucide Icons for aesthetic tags -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* ---------------------------------
+           GLOBAL STYLES
+           --------------------------------- */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #391307;
+            min-height: 100vh;
+        }
+
+        .tag {
+            padding: 4px 8px;
+            border-radius: 9999px; /* Full rounded corners */
+            font-size: 0.75rem;
+            font-weight: 600;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        /* Tag Colors */
+        .tag-friendly { background-color: #d1fae5; color: #065f46; }
+        .tag-dangerous { background-color: #fee2e2; color: #991b1b; }
+        .tag-mild { background-color: #fef3c7; color: #92400e; }
+
+        .tag-land { background-color: #dbeafe; color: #1e40af; }
+        .tag-water { background-color: #e0f2fe; color: #075985; }
+        .tag-air { background-color: #f3e8ff; color: #6b21a8; }
+
+        .tag-legal { background-color: #dcfce7; color: #166534; }
+        .tag-not-legal { background-color: #ffe4e6; color: #881337; }
+
+        .tag-herbivore { background-color: #d1fae5; color: #065f46; }
+        .tag-carnivore { background-color: #fee2e2; color: #991b1b; }
+        .tag-omnivore { background-color: #fef3c7; color: #92400e; }
+
+        /* ---------------------------------
+           MODAL
+           --------------------------------- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            backdrop-filter: blur(4px);
+        }
+        .modal-content {
+            background-color: white;
+            padding: 24px;
+            border-radius: 1rem;
+            max-width: 90%;
+            max-height: 90%;
+            overflow-y: auto;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+            position: relative;
+        }
+
+        /* ---------------------------------
+           CARD FADE-IN + HOVER
+           --------------------------------- */
+        @keyframes card-fade-in {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animal-card {
+            opacity: 0; /* Initially hidden */
+            animation: card-fade-in 0.5s ease-out forwards;
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+            will-change: transform, box-shadow;
+        }
+
+        .animal-card:hover {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 18px 35px -12px rgba(15, 23, 42, 0.35);
+        }
+
+        /* ---------------------------------
+           IMAGE STYLING
+           --------------------------------- */
+        .animal-card img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.4s ease;
+        }
+
+        .animal-card:hover img {
+            transform: scale(1.05);
+        }
+
+        /* Highlight effect for the random animal feature */
+        .highlighted {
+            border-color: #f59e0b !important; /* Amber border */
+            box-shadow: 0 0 0 4px #f59e0b70; /* Yellow glow */
+            transition: box-shadow 0.3s ease, border-color 0.3s ease;
+        }
+
+        /* ---------------------------------
+           FILTER PANEL TRANSITION
+           --------------------------------- */
+        .filter-options-visible {
+            display: block;
+            opacity: 1;
+            max-height: 500px; /* Large enough value for smooth transition */
+            margin-top: 1rem;
+            transition: opacity 0.3s ease, max-height 0.3s ease, margin-top 0.3s ease;
+        }
+        .filter-options-hidden {
+            display: none;
+            opacity: 0;
+            max-height: 0;
+            overflow: hidden;
+            margin-top: 0;
+        }
+
+        /* ---------------------------------
+           SLIDING UNDERLINE (for text/links)
+           --------------------------------- */
+        .link-underline {
+            position: relative;
+            display: inline-block;
+        }
+
+        .link-underline::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            bottom: -0.15rem;
+            width: 0;
+            height: 2px;
+            background-color: currentColor;
+            transition: width 0.25s ease-out;
+        }
+
+        .link-underline:hover::after {
+            width: 100%;
+        }
+
+        /* ---------------------------------
+           RANDOM TIP FADE-IN
+           --------------------------------- */
+        @keyframes tip-fade-in {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        #random-animal-tip:not(.hidden) {
+            animation: tip-fade-in 0.35s ease-out;
+        }
+    </style>
+</head>
+<body class="text-gray-900">
+
+    <!-- Header & Home Section -->
+    <header class="bg-white shadow-md p-6 sticky top-0 z-10">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center">
+            <h1 class="text-3xl font-bold text-indigo-700 mb-4 md:mb-0">
+                <span class="link-underline">Zoopedia</span>
+                <span class="text-lg text-gray-500 font-normal"> | The Animal Index</span>
+            </h1>
+            <input
+                type="text"
+                id="search-input"
+                placeholder="Search animals by name (e.g., Tiger)"
+                class="w-full md:w-80 p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150"
+            >
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+
+        <!-- Short Description -->
+        <section class="mb-8 p-6 bg-orange-700 rounded-xl shadow-lg">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-3">Understanding Our World</h2>
+            <p class="text-white-600">
+                Zoopedia is designed to help everyone, especially students, gain a quick understanding of common animals.
+                By knowing basic facts about their nature, habitat, and dietary needs, we can better understand them
+                and treat them with the respect they deserve. Use the search bar or filters below to explore the collection!
+            </p>
+        </section>
+        
+        <!-- Random Animal Care Tip Display -->
+        <section id="random-animal-tip" class="hidden mb-8 p-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-800 rounded-lg shadow-md transition duration-300">
+            <div class="flex items-center">
+                <i data-lucide="sparkles" class="w-6 h-6 mr-3 text-yellow-600"></i>
+                <h3 class="text-lg font-semibold" id="random-animal-name">Random Tip:</h3>
+            </div>
+            <p class="mt-2 text-sm ml-9" id="random-animal-care-tip"></p>
+        </section>
+
+
+        <!-- Filters & Feature Section -->
+        <section class="mb-8">
+            <!-- Main Action Buttons (Filter Toggle and Random) -->
+            <div class="flex flex-wrap gap-4 mb-4 items-center">
+                <button id="toggle-filter-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-full shadow-lg transition duration-150 transform hover:scale-105 flex items-center">
+                    <i data-lucide="filter" class="w-5 h-5 mr-2"></i>
+                    <span id="filter-btn-text" class="link-underline">Show Filters</span>
+                </button>
+                
+                <button id="random-animal-btn" class="bg-orange-500 hover:bg-orange-600 text-white font-medium py-2 px-4 rounded-full shadow-lg transition duration-150 transform hover:scale-105 flex items-center">
+                    <i data-lucide="dices" class="w-5 h-5 mr-2"></i>
+                    <span class="link-underline">Show Random Animal</span>
+                </button>
+            </div>
+            
+            <!-- Collapsible Filter Options -->
+            <div id="filter-options-wrapper" class="filter-options-hidden transition-all duration-300 ease-in-out">
+                <h3 class="text-lg font-semibold mb-3 text-gray-700">Select Filter:</h3>
+                <div id="filter-container" class="flex flex-wrap gap-3 p-4 bg-white rounded-xl shadow-inner">
+                    <!-- Filter Buttons -->
+                    <button data-filter="all" class="filter-btn bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-full shadow-md transition duration-150 transform hover:scale-[1.03]">
+                        All Animals
+                    </button>
+                    <button data-filter="Friendly" class="filter-btn bg-green-500 hover:bg-green-600 text-white font-medium py-2 px-4 rounded-full shadow-md transition duration-150 transform hover:scale-[1.03]">
+                        Friendly
+                    </button>
+                    <button data-filter="Dangerous" class="filter-btn bg-red-500 hover:bg-red-600 text-white font-medium py-2 px-4 rounded-full shadow-md transition duration-150 transform hover:scale-[1.03]">
+                        Dangerous
+                    </button>
+                    <button data-filter="Legal" class="filter-btn bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-full shadow-md transition duration-150 transform hover:scale-[1.03]">
+                        Legal Pets
+                    </button>
+                    <button data-filter="Carnivore" class="filter-btn bg-yellow-600 hover:bg-yellow-700 text-white font-medium py-2 px-4 rounded-full shadow-md transition duration-150 transform hover:scale-[1.03]">
+                        Carnivores
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Animal Card List -->
+        <section>
+            <h3 class="text-2xl font-semibold mb-4 text-orange-500">Animal Index</h3>
+            <div id="animal-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <!-- Animal cards will be injected here by JavaScript -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal for Detailed Info -->
+    <div id="details-modal" class="modal-overlay" onclick="closeModal(event)">
+        <div id="modal-content" class="modal-content" onclick="event.stopPropagation()">
+            <button class="absolute top-3 right-3 text-gray-400 hover:text-gray-600 transition" onclick="closeModal()">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <div id="modal-body">
+                <!-- Detailed content will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- About Section -->
+    <footer class="bg-gray-800 text-white mt-12 p-8">
+        <div class="max-w-7xl mx-auto">
+            <h3 class="text-xl font-semibold mb-4 text-indigo-300">About Zoopedia</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-gray-300">
+                <div>
+                    <h4 class="font-medium mb-1">Purpose:</h4>
+                    <p class="text-sm">To provide quick, accessible, and essential facts about common animal species for educational and awareness purposes.</p>
+                </div>
+                <div>
+                    <h4 class="font-medium mb-1">Developer:</h4>
+                    <p class="text-sm">Rudhra Pratap Singh</p>
+                </div>
+                <div>
+                    <h4 class="font-medium mb-1">Tools Used:</h4>
+                    <ul class="text-sm list-disc list-inside">
+                        <li>HTML5 (Structure)</li>
+                        <li>Tailwind CSS (Styling & Responsiveness)</li>
+                        <li>Vanilla JavaScript (Logic & Interactivity)</li>
+                        <li>CSS Keyframes (Animations)</li>
+                        <li>Firebase SDK (Authentication Boilerplate for Canvas Environment)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic and Data -->
+    <script type="module">
+        // Import necessary Firebase modules for canvas environment
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables provided by the Canvas environment
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let db, auth;
+        let userId = null;
+        let highlightedAnimalId = null; // Track the currently highlighted animal ID
+
+        // Function to initialize Firebase and authenticate
+        async function initializeFirebase() {
+            try {
+                if (Object.keys(firebaseConfig).length > 0) {
+                    setLogLevel('debug'); 
+                    const app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+
+                    if (initialAuthToken) {
+                        await signInWithCustomToken(auth, initialAuthToken);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    onAuthStateChanged(auth, (user) => {
+                        userId = user ? user.uid : 'anonymous';
+                        console.log("Firebase Auth State Changed. User ID:", userId);
+                        renderAnimals(animalData);
+                    });
+                } else {
+                    console.warn("Firebase config not available. Running in standalone mode.");
+                    renderAnimals(animalData);
+                }
+            } catch (error) {
+                console.error("Firebase initialization or sign-in failed:", error);
+                renderAnimals(animalData);
+            }
+        }
+        
+        // ---------------------------------
+        // ANIMAL DATA SOURCE (15 Animals)
+        // ---------------------------------
+        const animalData = [
+            {
+                id: 1,
+                name: "Dog (Golden Retriever)",
+                image: "dog.jpg",
+                nature: "Friendly",
+                habitat: "Land",
+                foodType: "Omnivore",
+                petStatus: "Legal",
+                icon: "smile",
+                details: "Golden Retrievers are highly intelligent, loyal, and friendly dogs known for their patience and suitability as family pets. They require daily exercise and mental stimulation.",
+                careTip: "Provide them with daily walks and positive reinforcement training. Ensure regular vet check-ups and a balanced diet."
+            },
+            {
+                id: 2,
+                name: "Tiger (Bengal)",
+                image: "tiger.jpg",
+                nature: "Dangerous",
+                habitat: "Land",
+                foodType: "Carnivore",
+                petStatus: "Not Legal",
+                icon: "slash",
+                details: "The Bengal Tiger is a majestic apex predator found in the Indian subcontinent. It is primarily solitary and territorial.",
+                careTip: "Observe from a safe distance in protected habitats. Never approach or feed wild tigers, as they are inherently dangerous."
+            },
+            {
+                id: 3,
+                name: "Dolphin (Bottlenose)",
+                image: "dolphin.jpg",
+                nature: "Friendly",
+                habitat: "Water",
+                foodType: "Carnivore",
+                petStatus: "Not Legal",
+                icon: "fish",
+                details: "Bottlenose Dolphins are highly social and intelligent marine mammals. They live in pods and use sophisticated echolocation to hunt fish and squid.",
+                careTip: "Support marine conservation efforts to protect their ocean habitat from pollution and noise. Never try to touch or interact with wild dolphins."
+            },
+            {
+                id: 4,
+                name: "Rabbit (Domestic)",
+                image: "rabbit.jpg",
+                nature: "Friendly",
+                habitat: "Land",
+                foodType: "Herbivore",
+                petStatus: "Legal",
+                icon: "rabbit",
+                details: "Domestic rabbits are popular, gentle pets that primarily eat hay, fresh vegetables, and pellets. They are social creatures but can be easily stressed.",
+                careTip: "Handle gently and provide ample space for running. Their diet must be high in fiber (hay) for digestive health."
+            },
+            {
+                id: 5,
+                name: "Snake (King Cobra)",
+                image: "cobra.jpg",
+                nature: "Dangerous",
+                habitat: "Land",
+                foodType: "Carnivore",
+                petStatus: "Not Legal",
+                icon: "venom",
+                details: "The King Cobra is the world's longest venomous snake. Found in forests, it primarily preys on other snakes.",
+                careTip: "If encountered in the wild, slowly retreat without sudden movements. Do not attempt to catch, harass, or injure it."
+            },
+            {
+                id: 6,
+                name: "Parrot (African Grey)",
+                image: "parrot.jpg",
+                nature: "Mildly Dangerous",
+                habitat: "Air",
+                foodType: "Omnivore",
+                petStatus: "Legal",
+                icon: "feather",
+                details: "African Grey Parrots are among the most intelligent birds, famous for their ability to mimic speech. They require immense commitment due to their long lifespan.",
+                careTip: "Provide complex toys and daily interaction to meet their high mental stimulation needs. They can bite if bored or stressed."
+            },
+            {
+                id: 7,
+                name: "Panda (Giant)",
+                image: "panda.jpg",
+                nature: "Mildly Dangerous",
+                habitat: "Land",
+                foodType: "Herbivore",
+                petStatus: "Not Legal",
+                icon: "leaf",
+                details: "Giant Pandas primarily live in bamboo forests. Despite their gentle appearance, they possess powerful jaws and are wild animals.",
+                careTip: "Protect their natural habitat from deforestation and fragmentation. Support conservation programs."
+            },
+            {
+                id: 8,
+                name: "Cat (Domestic)",
+                image: "cat,jpg.jpg",
+                nature: "Friendly",
+                habitat: "Land",
+                foodType: "Carnivore",
+                petStatus: "Legal",
+                icon: "paw-print",
+                details: "Domestic cats are common, adaptable pets and obligate carnivores. They are known for their independence and playful nature.",
+                careTip: "Provide scratching posts, regular playtime, and a high-protein diet. Ensure they are spayed or neutered to control populations."
+            },
+            {
+                id: 9,
+                name: "Cow (Cattle)",
+                image: "cow,jpg.jpg",
+                nature: "Friendly",
+                habitat: "Land",
+                foodType: "Herbivore",
+                petStatus: "Legal",
+                icon: "milestone",
+                details: "Cows are large, domesticated ungulates widely raised for meat, milk, and leather. They are social herd animals.",
+                careTip: "Treat farm animals humanely and respect their space. Never stand directly behind a large cow."
+            },
+            {
+                id: 10,
+                name: "Elephant (African Bush)",
+                image: "elephant.jpg",
+                nature: "Mildly Dangerous",
+                habitat: "Land",
+                foodType: "Herbivore",
+                petStatus: "Not Legal",
+                icon: "shovel",
+                details: "The world's largest land animal, known for its intelligence, complex social structure, and strong family bonds.",
+                careTip: "They are protected; discourage poaching. Never provoke or disturb a wild elephant, especially a female protecting her calf."
+            },
+            {
+                id: 11,
+                name: "Lion (African)",
+                image: "lion.jpg",
+                nature: "Dangerous",
+                habitat: "Land",
+                foodType: "Carnivore",
+                petStatus: "Not Legal",
+                icon: "sprout",
+                details: "Lions are large cats and the only social species among felines, living in groups called prides. They are apex predators.",
+                careTip: "Maintain strict distance in wildlife parks. Their behavior is unpredictable, and they are extremely powerful."
+            },
+            {
+                id: 12,
+                name: "Eagle (Bald)",
+                image: "eagle.jpg",
+                nature: "Mildly Dangerous",
+                habitat: "Air",
+                foodType: "Carnivore",
+                petStatus: "Not Legal",
+                icon: "eye",
+                details: "A powerful bird of prey known for its sharp eyesight and large size. It is the national bird of the United States.",
+                careTip: "Avoid disturbing their nesting sites, especially during breeding season. Support laws protecting birds of prey."
+            },
+            {
+                id: 13,
+                name: "Goldfish (Common)",
+                image: "fish.jpg",
+                nature: "Friendly",
+                habitat: "Water",
+                foodType: "Omnivore",
+                petStatus: "Legal",
+                icon: "droplets",
+                details: "Goldfish are freshwater fish, a domesticated version of the Prussian carp. They are popular beginner pets.",
+                careTip: "Never release them into the wild. Ensure they have a tank large enough for their adult size (which is much bigger than often assumed)."
+            },
+            {
+                id: 14,
+                name: "Tortoise (Sulcata)",
+                image: "turtle.jpg",
+                nature: "Friendly",
+                habitat: "Land",
+                foodType: "Herbivore",
+                petStatus: "Legal",
+                icon: "turtle",
+                details: "Sulcata tortoises are one of the largest species of tortoise in the world. They require large enclosures and specific humidity.",
+                careTip: "They live for many decades and grow very large; only take one as a pet if prepared for a long-term commitment and large space requirements."
+            },
+            {
+                id: 15,
+                name: "Monkey (Rhesus Macaque)",
+                image: "monkey.jpg",
+                nature: "Mildly Dangerous",
+                habitat: "Land",
+                foodType: "Omnivore",
+                petStatus: "Not Legal",
+                icon: "monkey",
+                details: "Rhesus Macaques are intelligent, highly adaptable primates known for their complex social hierarchies and occasional aggression.",
+                careTip: "Never feed wild monkeys, as this can lead to dependence and aggression toward humans. They carry potential diseases."
+            }
+        ];
+
+        // ---------------------------------
+        // UTILITY FUNCTIONS
+        // ---------------------------------
+        
+        /**
+         * Generates the HTML string for a tag based on its category and value.
+         */
+        function getTagHtml(category, value) {
+            let className = '';
+            if (category === 'nature') {
+                if (value === 'Friendly') className = 'tag-friendly';
+                else if (value === 'Dangerous') className = 'tag-dangerous';
+                else className = 'tag-mild';
+            } else if (category === 'habitat') {
+                if (value === 'Land') className = 'tag-land';
+                else if (value === 'Water') className = 'tag-water';
+                else className = 'tag-air';
+            } else if (category === 'foodType') {
+                if (value === 'Herbivore') className = 'tag-herbivore';
+                else if (value === 'Carnivore') className = 'tag-carnivore';
+                else className = 'tag-omnivore';
+            } else if (category === 'petStatus') {
+                if (value === 'Legal') className = 'tag-legal';
+                else className = 'tag-not-legal';
+            }
+            return `<span class="tag ${className}">${value}</span>`;
+        }
+        
+        /**
+         * Renders the list of animal cards to the DOM with staggered fade-in animation.
+         */
+        function renderAnimals(animals) {
+            const listContainer = document.getElementById('animal-list');
+            listContainer.innerHTML = ''; 
+
+            if (animals.length === 0) {
+                listContainer.innerHTML = '<p class="text-xl text-gray-500 col-span-full text-center p-8">No animals found matching your criteria. Try a different search or filter!</p>';
+                return;
+            }
+
+            // Map animals to HTML, applying animation delay and hover classes
+            const animalHtml = animals.map((animal, index) => {
+                const isHighlighted = animal.id === highlightedAnimalId;
+                const highlightClass = isHighlighted ? 'highlighted' : 'border-indigo-500';
+                
+                return `
+                <div 
+                    class="animal-card bg-white rounded-xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 cursor-pointer border-t-4 ${highlightClass} transform hover:scale-[1.02]" 
+                    data-animal-id="${animal.id}" 
+                    onclick="openModal(${animal.id})"
+                    style="animation-delay: ${index * 0.05}s;"
+                    id="animal-card-${animal.id}"
+                >
+                    <!-- Image Area -->
+                    <div class="relative h-40 bg-gray-100 overflow-hidden">
+                        <!-- Image URL now used from data -->
+                        <img src="${animal.image}" alt="${animal.name}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='https://placehold.co/400x300/cccccc/333333?text=${animal.name.replace(/\s/g, '+')}'">
+                    </div>
+
+                    <!-- Card Body -->
+                    <div class="p-4">
+                        <h4 class="text-xl font-bold text-indigo-700 mb-2 flex items-center">
+                            <i data-lucide="${animal.icon || 'circle'}" class="w-5 h-5 mr-2 text-indigo-500"></i>
+                            ${animal.name}
+                        </h4>
+                        
+                        <!-- Tags -->
+                        <div class="flex flex-wrap gap-2 mb-3">
+                            ${getTagHtml('nature', animal.nature)}
+                            ${getTagHtml('habitat', animal.habitat)}
+                            ${getTagHtml('foodType', animal.foodType)}
+                        </div>
+                        
+                        <!-- Pet Status -->
+                        <div class="mt-3 pt-3 border-t border-gray-100 flex justify-between items-center">
+                            <span class="text-sm font-semibold text-gray-500">Pet Status:</span>
+                            ${getTagHtml('petStatus', animal.petStatus)}
+                        </div>
+                    </div>
+                </div>
+            `;
+            }).join('');
+            
+            listContainer.innerHTML = animalHtml;
+            lucide.createIcons(); 
+        }
+
+        // ---------------------------------
+        // MODAL LOGIC
+        // ---------------------------------
+        
+        /**
+         * Displays the modal with detailed information for a specific animal.
+         */
+        window.openModal = function(animalId) {
+            const animal = animalData.find(a => a.id === animalId);
+            if (!animal) return;
+
+            const modalBody = document.getElementById('modal-body');
+            modalBody.innerHTML = `
+                <div class="flex flex-col md:flex-row gap-6">
+                    <div class="md:w-1/3 flex-shrink-0">
+                        <img src="${animal.image}" alt="${animal.name}" class="w-full h-auto rounded-lg shadow-md mb-4" onerror="this.onerror=null;this.src='https://placehold.co/400x300/cccccc/333333?text=${animal.name.replace(/\s/g, '+')}'">
+                        
+                        <div class="flex flex-col gap-2 p-3 bg-gray-50 rounded-lg">
+                            <div class="flex justify-between">
+                                <span class="font-medium text-gray-600">Nature:</span>
+                                ${getTagHtml('nature', animal.nature)}
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="font-medium text-gray-600">Habitat:</span>
+                                ${getTagHtml('habitat', animal.habitat)}
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="font-medium text-gray-600">Food Type:</span>
+                                ${getTagHtml('foodType', animal.foodType)}
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="font-medium text-gray-600">Pet Status:</span>
+                                ${getTagHtml('petStatus', animal.petStatus)}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="md:w-2/3">
+                        <h2 class="text-3xl font-extrabold text-indigo-700 mb-4">${animal.name}</h2>
+                        <h3 class="text-xl font-semibold text-gray-700 mb-2">Description:</h3>
+                        <p class="text-gray-600 leading-relaxed mb-4">${animal.details}</p>
+
+                        <!-- Added Care Tip -->
+                        <div class="p-3 bg-indigo-50 border-l-4 border-indigo-400 rounded-lg mt-4">
+                            <h4 class="font-bold text-indigo-700 flex items-center mb-1">
+                                <i data-lucide="heart" class="w-4 h-4 mr-2"></i>
+                                Human Care Tip:
+                            </h4>
+                            <p class="text-sm text-gray-700">${animal.careTip}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('details-modal').style.display = 'flex';
+            lucide.createIcons();
+        }
+
+        /**
+         * Closes the detail modal.
+         */
+        window.closeModal = function(event) {
+            if (!event || event.target.id === 'details-modal' || event.target.closest('button')) {
+                document.getElementById('details-modal').style.display = 'none';
+            }
+        }
+        
+        // ---------------------------------
+        // SEARCH & FILTER LOGIC
+        // ---------------------------------
+        
+        let currentFilter = 'all';
+        let isFilterOpen = false; // State for filter toggle
+
+        /**
+         * Handles filtering and searching the animal data.
+         */
+        function filterAndSearch() {
+            // Remove highlighting when filters change
+            if (highlightedAnimalId) {
+                const prevCard = document.getElementById(`animal-card-${highlightedAnimalId}`);
+                if (prevCard) {
+                    prevCard.classList.remove('highlighted');
+                    prevCard.classList.add('border-indigo-500');
+                }
+                highlightedAnimalId = null;
+                document.getElementById('random-animal-tip').classList.add('hidden');
+            }
+
+            const searchTerm = document.getElementById('search-input').value.toLowerCase().trim();
+            
+            let filteredAnimals = animalData;
+
+            // 1. Apply Tag Filter
+            if (currentFilter !== 'all') {
+                if (currentFilter === 'Legal' || currentFilter === 'Not Legal') {
+                    filteredAnimals = filteredAnimals.filter(animal => animal.petStatus === currentFilter);
+                } else if (currentFilter === 'Friendly' || currentFilter === 'Dangerous' || currentFilter === 'Mildly Dangerous') {
+                    filteredAnimals = filteredAnimals.filter(animal => animal.nature === currentFilter);
+                } else if (currentFilter === 'Carnivore' || currentFilter === 'Herbivore' || currentFilter === 'Omnivore') {
+                    filteredAnimals = filteredAnimals.filter(animal => animal.foodType === currentFilter);
+                }
+            }
+
+            // 2. Apply Search Term
+            if (searchTerm) {
+                filteredAnimals = filteredAnimals.filter(animal => 
+                    animal.name.toLowerCase().includes(searchTerm)
+                );
+            }
+
+            renderAnimals(filteredAnimals);
+        }
+
+        /**
+         * Toggles the visibility of the filter options panel.
+         */
+        function toggleFilters() {
+            const wrapper = document.getElementById('filter-options-wrapper');
+            const buttonText = document.getElementById('filter-btn-text');
+            const button = document.getElementById('toggle-filter-btn');
+
+            if (isFilterOpen) {
+                // Close
+                wrapper.classList.add('filter-options-hidden');
+                wrapper.classList.remove('filter-options-visible');
+                buttonText.textContent = 'Show Filters';
+                button.classList.remove('ring-4', 'ring-indigo-300');
+            } else {
+                // Open
+                wrapper.style.display = 'block'; 
+                setTimeout(() => {
+                    wrapper.classList.remove('filter-options-hidden');
+                    wrapper.classList.add('filter-options-visible');
+                }, 10); 
+                
+                buttonText.textContent = 'Hide Filters';
+                button.classList.add('ring-4', 'ring-indigo-300');
+            }
+            isFilterOpen = !isFilterOpen;
+        }
+
+
+        // ---------------------------------
+        // EXTRA FEATURE: SHOW RANDOM ANIMAL
+        // ---------------------------------
+
+        /**
+         * Picks a random animal, highlights its card, displays its care tip, and scrolls to it.
+         */
+        function showRandomAnimal() {
+            // 1. Clear previous highlight
+            if (highlightedAnimalId) {
+                const prevCard = document.getElementById(`animal-card-${highlightedAnimalId}`);
+                if (prevCard) {
+                    prevCard.classList.remove('highlighted');
+                    prevCard.classList.add('border-indigo-500');
+                }
+            }
+
+            // 2. Pick a random animal from the full data set
+            const randomIndex = Math.floor(Math.random() * animalData.length);
+            const randomAnimal = animalData[randomIndex];
+            
+            // 3. Highlight the new card
+            const newCard = document.getElementById(`animal-card-${randomAnimal.id}`);
+            if (newCard) {
+                newCard.classList.remove('border-indigo-500');
+                newCard.classList.add('highlighted');
+                highlightedAnimalId = randomAnimal.id;
+
+                // 4. Display care tip at the top
+                const tipSection = document.getElementById('random-animal-tip');
+                document.getElementById('random-animal-name').textContent = `Random Animal: ${randomAnimal.name}`;
+                document.getElementById('random-animal-care-tip').textContent = randomAnimal.careTip;
+                tipSection.classList.remove('hidden');
+
+                // 5. Scroll smoothly to the card
+                newCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+
+        /**
+         * Sets up all necessary event listeners (search, filters, and random feature).
+         */
+        function setupEventListeners() {
+            // Search Input Listener
+            document.getElementById('search-input').addEventListener('keyup', filterAndSearch);
+
+            // Toggle Filter Button Listener
+            document.getElementById('toggle-filter-btn').addEventListener('click', toggleFilters);
+
+            // Filter Buttons Listener
+            document.getElementById('filter-container').addEventListener('click', (event) => {
+                const button = event.target.closest('.filter-btn');
+                if (button) {
+                    const filterValue = button.getAttribute('data-filter');
+                    
+                    // Toggle filter state
+                    currentFilter = (currentFilter === filterValue && filterValue !== 'all') ? 'all' : filterValue;
+                    
+                    // Highlight active button
+                    document.querySelectorAll('.filter-btn').forEach(btn => {
+                        const btnFilter = btn.getAttribute('data-filter');
+                        if (btnFilter === currentFilter) {
+                            btn.classList.add('ring-4', 'ring-indigo-300');
+                        } else {
+                            btn.classList.remove('ring-4', 'ring-indigo-300');
+                        }
+                    });
+
+                    filterAndSearch();
+                }
+            });
+
+            // Random Animal Button Listener
+            document.getElementById('random-animal-btn').addEventListener('click', showRandomAnimal);
+
+            // Initialize the 'All Animals' button as active
+            document.querySelector('[data-filter="all"]').classList.add('ring-4', 'ring-indigo-300');
+        }
+
+
+        // ---------------------------------
+        // INITIALIZATION
+        // ---------------------------------
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeFirebase(); 
+            setupEventListeners(); 
+        });
+
+    </script>
+</body>
+</html>
